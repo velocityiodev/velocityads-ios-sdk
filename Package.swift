@@ -11,8 +11,8 @@ let package = Package(
     targets: [
         .binaryTarget(
             name: "VelocityAdsSDK",
-            url: "https://github.com/velocityiodev/velocityads-ios-sdk/releases/download/0.13.0/VelocityAdsSDK-0.13.0.zip",
-            checksum: "d767384ab2eaf0e2a74573e890a61c31ec8abb8f069c1d29ce04c03dea13d99e"
+            url: "https://github.com/velocityiodev/velocityads-ios-sdk/releases/download/0.14.0/VelocityAdsSDK-0.14.0.zip",
+            checksum: "711e934b0d5cd7092a81846b2eadb881251a8d83dcf794761ca007faf47941b1"
         ),
     ]
 )

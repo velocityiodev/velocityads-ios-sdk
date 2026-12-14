@@ -18,29 +18,42 @@ Velocity Knowledge Center and paste it exactly as it is.
 
 ## Installation (Swift Package Manager)
 
+The SDK is distributed through Swift Package Manager only.
+
+**Xcode**
+
 1. In Xcode, go to **File → Add Package Dependencies...**
 2. Enter the package URL:
    ```
    https://github.com/velocityiodev/velocityads-ios-sdk
    ```
-3. Choose the version rule (e.g. "Up to Next Major" from `0.13.0`) and add the package.
+3. Choose **Up to Next Minor Version** from `0.14.0` and add the package. While the SDK is at 0.x, a new minor version can include breaking changes, so don't use "Up to Next Major".
 4. Add the **VelocityAdsSDK** library to your app target.
 
----
+**Package.swift**
 
-## Installation (CocoaPods)
-
-Add the following to your `Podfile`:
-
-```ruby
-pod 'VelocityAdsSDK', '0.13.0'
+```swift
+dependencies: [
+    .package(url: "https://github.com/velocityiodev/velocityads-ios-sdk", .upToNextMinor(from: "0.14.0"))
+],
+targets: [
+    .target(name: "YourApp", dependencies: [
+        .product(name: "VelocityAdsSDK", package: "velocityads-ios-sdk")
+    ])
+]
 ```
 
-Then run:
+### CocoaPods is no longer supported
 
-```bash
-pod install
-```
+CocoaPods trunk became read-only on December 2, 2026, so new versions can't be published there.
+`0.13.0` is the last version available through CocoaPods. It stays installable, but new releases,
+features and fixes ship only through Swift Package Manager.
+
+To migrate from CocoaPods:
+
+1. Remove `pod 'VelocityAdsSDK'` from your `Podfile`.
+2. Run `pod install` (or `pod deintegrate` if no pods are left), then open your `.xcodeproj` if you no longer need the `.xcworkspace`.
+3. Add the package as shown above. To keep the migration separate from an upgrade, start with the version you already use (e.g. **Exact** `0.13.0`), then upgrade.
 
 ---
 
