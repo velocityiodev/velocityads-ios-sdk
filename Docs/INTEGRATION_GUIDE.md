@@ -1,7 +1,7 @@
 # Velocity Ads SDK Integration Guide
 
-**Version:** 0.13.0
-**Last Updated:** November 2026
+**Version:** 0.14.0
+**Last Updated:** December 2026
 **Platform:** iOS 15.0+  
 **Language:** Swift 5.5+
 
@@ -13,19 +13,20 @@
 2. [Prerequisites](#prerequisites)
 3. [Installation](#installation)
 4. [SDK Initialization](#sdk-initialization)
-5. [Loading Native Ads](#loading-native-ads)
-6. [Load-Once Semantics and Ad Lifecycle](#load-once-semantics-and-ad-lifecycle)
-7. [Loading Native Ad Views](#loading-native-ad-views)
-8. [Recycling Container Integration](#recycling-container-integration)
-9. [Ad Theming and Customization](#ad-theming-and-customization)
-10. [Interstitial Ads](#interstitial-ads)
-11. [Rewarded Ads](#rewarded-ads)
-12. [Banner Ads](#banner-ads)
-13. [Regulations](#regulations)
-14. [Troubleshooting](#troubleshooting)
-15. [Best Practices](#best-practices)
-16. [Migrating to 0.12.0 (Native Ads)](#migrating-to-0120-native-ads)
-17. [API Reference](#api-reference)
+5. [Google Ad Manager Demand (Optional)](#google-ad-manager-demand-optional)
+6. [Loading Native Ads](#loading-native-ads)
+7. [Load-Once Semantics and Ad Lifecycle](#load-once-semantics-and-ad-lifecycle)
+8. [Loading Native Ad Views](#loading-native-ad-views)
+9. [Recycling Container Integration](#recycling-container-integration)
+10. [Ad Theming and Customization](#ad-theming-and-customization)
+11. [Interstitial Ads](#interstitial-ads)
+12. [Rewarded Ads](#rewarded-ads)
+13. [Banner Ads](#banner-ads)
+14. [Regulations](#regulations)
+15. [Troubleshooting](#troubleshooting)
+16. [Best Practices](#best-practices)
+17. [Migrating to 0.14.0](#migrating-to-0140)
+18. [API Reference](#api-reference)
 
 ---
 
@@ -79,37 +80,33 @@ On iOS, access to IDFA is controlled by **App Tracking Transparency (ATT)**. You
 
 ## Installation
 
-The Velocity Ads SDK can be installed via **Swift Package Manager (SPM)** or **CocoaPods**.
+The Velocity Ads SDK is installed with **Swift Package Manager (SPM)**.
 
-> **Current version: `0.13.0`**  
+> **Current version: `0.14.0`**  
 
 ### Swift Package Manager (SPM)
 
 1. In Xcode, go to **File → Add Package Dependencies...**
 2. Enter the package URL:  
    **`https://github.com/velocityiodev/velocityads-ios-sdk`**
-3. Set the version rule to **"Exact"** and enter **`0.13.0`**, then click **Add Package**.
+3. Set the version rule to **"Up to Next Minor Version"** from **`0.14.0`**, then click **Add Package**. While the SDK is at 0.x, a new minor version can include breaking changes, so don't use "Up to Next Major".
 4. Add the **VelocityAdsSDK** library to your app target.
 
 The package uses a binary target hosted on GitHub Releases. Each release provides a pre-built XCFramework; Xcode resolves the correct asset automatically when you select a version.
 
 ---
 
-### CocoaPods
+### CocoaPods (no longer supported)
 
-1. Add the following to your `Podfile`:
+CocoaPods trunk became read-only on December 2, 2026, so new versions can't be published there. **`0.13.0` is the last version available through CocoaPods.** It stays installable, but new releases, features and fixes ship only through Swift Package Manager.
 
-```ruby
-pod 'VelocityAdsSDK', '0.13.0'
-```
+To migrate:
 
-2. Run:
+1. Remove `pod 'VelocityAdsSDK'` from your `Podfile`.
+2. Run `pod install`, or `pod deintegrate` if no pods are left.
+3. Add the package with Swift Package Manager as described above. To keep the migration separate from an upgrade, start with **Exact** `0.13.0` (the version you already use), then upgrade.
 
-```bash
-pod install
-```
-
-3. Open the generated `.xcworkspace` file and import the SDK where needed:
+Then import the SDK where needed:
 
 ```swift
 import VelocityAdsSDK
@@ -178,6 +175,38 @@ For best performance, call `VelocityAds.setUserId(_:)` before `VelocityAds.initS
 **Important:**
 - ⚠️ Initialize once during app startup
 - ⚠️ Must be called before loading any ads
+
+## Google Ad Manager Demand (Optional)
+
+`VelocityNativeAdView` can show Google Ad Manager native ads, drawn in the same card as Velocity ads. Google demand is opt-in: the SDK never links Google itself, and it offers Google only when your app includes the Google Mobile Ads SDK and Velocity has enabled Google for your app on the server. Without the Google Mobile Ads SDK, the SDK serves Velocity demand only.
+
+> **Google onboarding required.** Google Ad Manager ads need a one-time Google onboarding with Velocity through Google Multiple Customer Management (MCM). Contact your Velocity account manager to enable it. Until Velocity enables Google ads for your app, Native Ad Views show Velocity ads only, even when Google's SDK is in your app.
+
+To opt in:
+
+1. Add the **Google Mobile Ads SDK 12.0.0 or later** to your app target:
+   - **SPM:** add `https://github.com/googleads/swift-package-manager-google-mobile-ads` and the **GoogleMobileAds** library, and set the dependency rule to **Up to Next Major Version** from the version you want (for example 13.0.0), so Xcode doesn't move to a new major version on its own. Then add **`-ObjC`** to your target's **Other Linker Flags** (or reference a Google Mobile Ads class somewhere in your code). The Velocity SDK reaches Google at runtime, and without this the linker can drop Google's classes, so Google is never offered.
+   - Google publishes new Google Mobile Ads SDK versions only through Swift Package Manager, so use the package above rather than the `Google-Mobile-Ads-SDK` pod.
+
+   A new major version of Google's SDK is supported once Velocity has tested it. Until then, Google ads are not requested with it.
+2. Add **`GADApplicationIdentifier`** to your `Info.plist` with your Ad Manager app ID (Velocity provides it). Once the Google Mobile Ads SDK is linked, **Google crashes the app at launch when this key is missing.**
+
+Nothing else changes in your integration: load and show `VelocityNativeAdView` as usual. Google ads use your `AdViewConfiguration` (colors, fonts, light/dark; the corner radius is capped at 8 pt so Google's AdChoices icon is never clipped), Google counts the impression and handles clicks, and Google ads are offered for Native Ad View loads only (not for publisher-rendered native ads, interstitial, rewarded or banner). Show a Google ad with `VelocityNativeAdView`: `registerViewForInteraction` ignores it.
+
+### Privacy settings also apply to Google
+
+The SDK forwards your privacy settings to the Google Mobile Ads SDK before it starts Google, and again on every change. Google applies them **app-wide**, so they also affect any Google / AdMob ads your app requests itself:
+
+| Velocity call | Effect on Google |
+|---|---|
+| `setDoNotSell(true)` | Writes `gad_rdp = 1` (restricted data processing) to your app's standard `UserDefaults`, with the key `io.velocityads.sdk.gad_rdp_written_by_sdk` marking that the Velocity SDK wrote it. Both persist across launches. |
+| `setDoNotSell(false)` | Removes `gad_rdp` and that marker, only if the Velocity SDK wrote `gad_rdp`. A value your app wrote is left alone. If you clear your `UserDefaults`, clear both keys or neither. |
+| `setConsent(false)` | Sets Google's `publisherPrivacyPersonalizationState` to `disabled`. |
+| `setConsent(true)` | Restores the personalization state from before the SDK disabled it. |
+| `setIsChildDirected(true)` | Sets Google's `ageRestrictedTreatment` to `child` (Google Mobile Ads 13.3.0+), or on older versions `tagForChildDirectedTreatment` to `YES`, which Google maps to the same child treatment. It stays set for the rest of the session. |
+| `setIsChildDirected(false)` | Leaves Google's child treatment unchanged. |
+
+Google reads the TCF, GPP and US privacy strings from app storage itself; the Velocity SDK does not forward them.
 
 ## Loading Native Ads
 
@@ -868,7 +897,8 @@ struct SDKAdViewRepresentable: UIViewRepresentable {
         uiView: VelocityNativeAdView,
         context: Context
     ) -> CGSize? {
-        let width = proposal.width ?? UIScreen.main.bounds.width
+        // The view's own window, not UIScreen.main: on iPhone Duo that can be the other screen.
+        let width = proposal.width ?? uiView.window?.bounds.width ?? 0
         return CGSize(width: width, height: adView.intrinsicContentSize.height)
     }
 }
@@ -1021,9 +1051,9 @@ LazyVStack {
 
 ## Ad Theming and Customization
 
-When using `VelocityNativeAdViewRequest`, you can customize the ad card's appearance via `AdViewConfiguration`. The configuration is intentionally narrow: colors for eight tokens, a font family and text size for the title, the description and the CTA, a Light/Dark override, the card's corner radius. Everything else — brand-name color, the Ad badge, the scrim and on-image chrome, card heights, image sizes and crops, layout, spacing, line clamps and click behavior — is locked by Velocity.
+When using `VelocityNativeAdViewRequest`, you can customize the ad card's appearance via `AdViewConfiguration`. The configuration is intentionally narrow: colors for nine tokens, a font family, weight and size for the brand name, the title, the description and the CTA, a Light/Dark override, the card's corner radius. Everything else — the Ad badge, the scrim and on-image chrome, card heights, image sizes and crops, layout, spacing, line clamps and click behavior — is locked by Velocity.
 
-Everything left unset (`nil`) keeps the Velocity default. Set only what you need. An invalid value for a supported property (a radius outside 0–24 or a non-positive text size) is ignored with a warning log and the default stays.
+Everything left unset (`nil`) keeps the Velocity default. Set only what you need. An invalid value for a supported property (a radius outside 0–24, a non-positive font size, a weight other than regular / medium / semibold, a font the card cannot use) is ignored or adjusted with a warning log, and the default stays — nothing is dropped silently.
 
 ### Custom Colors
 
@@ -1067,27 +1097,49 @@ Every token is `UIColor?`; `nil` keeps the Velocity default.
 | `cardBackground` | Card surface |
 | `cardBackgroundPressed` | Card surface while pressed |
 | `cardBorder` | Card outer border |
+| `brandText` | Brand (advertiser) name, on the card and on photos. Unset, it is the card's primary text color, and white on photos |
 | `titleText` | Title text |
 | `descriptionText` | Description text |
 | `ctaBackground` | CTA button fill; `.clear` leaves a border-only button |
 | `ctaBorder` | CTA button border |
 | `ctaText` | CTA button label |
 
-The brand name (always the card's primary text color, white on photos), the Ad badge, the scrim and everything drawn on photos are locked.
+The Ad badge, the scrim and everything else drawn on photos are locked.
 
 ### Custom Typography
 
-`AdTypography` takes a separate `AdTextStyle` — an `AdFontFamily` (Inter `.regular`, `.medium` or `.semiBold`, bundled with the SDK) and a text size in points — for the title, the description and the CTA label. An omitted role, or an omitted field, keeps the Velocity default.
+`AdTypography` takes a separate `FontStyle` for the brand name, the title, the description and the CTA label (`brandName`, `title`, `description`, `ctaButton`). An omitted role, or an omitted field, keeps the Velocity default.
+
+`FontStyle(font:fontSize:fontWeight:)`:
+
+- **`font: UIFont?`** — the font family:
+  - **Your own font file.** A `.ttf` / `.otf` file listed under `UIAppFonts` in Info.plist, or registered with `CTFontManagerRegisterFontsForURL` from your app bundle, your container or an App Group container. The SDK reads the file from your app (a font file can hold only one face, so use one file per weight you want to show).
+  - **A system font**, for example `UIFont(name: "Georgia", size: 14)`, is sent by its family name.
+  - **The system font**, `UIFont.systemFont(ofSize:)` (any weight) or `UIFont.preferredFont(forTextStyle:)`, renders as the system UI font (`-apple-system`).
+  - A font the card cannot load falls back to the Velocity default font. A family name with characters other than letters, digits, spaces, `-` and `_` (for example the rounded or monospaced system designs), font files other than `.ttf` / `.otf` (`.ttc` collections), and fonts registered without a file (`CTFontManagerRegisterGraphicsFont`) are not sent; a warning is logged. Font files larger than 2 MB, or that are not real TrueType / OpenType files (for example a WOFF renamed to `.ttf`), also fall back to the Velocity default font: that check runs when the card shows, not when you build the configuration, and logs a warning then (CJK fonts are often larger than 2 MB; use a subset).
+- **`fontSize: CGFloat?`** — in points. `nil` uses `font.pointSize`, or the Velocity default without a `font`. The size is used as set: the card has a fixed height, so Dynamic Type is not applied.
+- **`fontWeight: UIFont.Weight?`** — `.regular`, `.medium` or `.semibold`. `nil` keeps the Velocity default (Medium for the brand name, title and CTA, Regular for the description); the `font`'s own weight is not used, so set `fontWeight` to change it. Any other weight snaps to the nearest supported one (`.semibold` and heavier → `.semibold`, from `.medium` → `.medium`, lighter → `.regular`) with a warning log.
+
+The brand line height is capped at 20 pt, so a large brand size does not grow the card.
+
+In this example, the brand name and the title use the app's own font (`MyBrand-Regular.ttf` and `MyBrand-SemiBold.ttf`, listed under `UIAppFonts`), and the description and the CTA use system fonts:
 
 ```swift
 let config = AdViewConfiguration(
+    colorScheme: AdColorScheme(
+        light: AdColors(brandText: UIColor(red: 0.10, green: 0.45, blue: 0.91, alpha: 1)),
+        dark:  AdColors(brandText: UIColor(red: 0.54, green: 0.71, blue: 0.97, alpha: 1))
+    ),
     adTypography: AdTypography(
-        title: AdTextStyle(fontFamily: .semiBold, textSize: 16),
-        description: AdTextStyle(textSize: 13),
-        cta: AdTextStyle(fontFamily: .medium, textSize: 15)
+        brandName:   FontStyle(font: UIFont(name: "MyBrand-Regular", size: 13)),                       // own font
+        title:       FontStyle(font: UIFont(name: "MyBrand-SemiBold", size: 16), fontWeight: .semibold), // own font
+        description: FontStyle(font: UIFont(name: "Georgia", size: 14)),                                // existing (system) font
+        ctaButton:   FontStyle(font: .systemFont(ofSize: 14), fontWeight: .medium)                       // existing font → -apple-system
     )
 )
 ```
+
+> **Cross-platform consistency:** a system family exists only on the platforms that ship it (`Georgia` is on iOS, not on Android), and a family the device lacks falls back to the Velocity default font. For the same look on every platform, use your own font file.
 
 ### Dark Theme Override
 
@@ -1119,8 +1171,8 @@ let config = AdViewConfiguration(
         .light { $0.copy(ctaBackground: UIColor(red: 0.38, green: 0.0, blue: 0.93, alpha: 1.0)) }
         .build(),
     adTypography: AdTypography(
-        title: AdTextStyle(fontFamily: .semiBold, textSize: 16),
-        description: AdTextStyle(textSize: 13)
+        title: FontStyle(fontSize: 16, fontWeight: .semibold),
+        description: FontStyle(fontSize: 13)
     ),
     darkTheme: nil,
     cornerRadius: 12
@@ -1139,7 +1191,7 @@ nativeAd.load(delegate: self)
 
 ## Interstitial Ads
 
-Interstitial ads are fullscreen video or MRAID creatives shown at natural transition points in your app flow (e.g. between game levels, after completing a task). The SDK handles the fullscreen presentation surface, player chrome, skip/close controls, and ad tracking automatically.
+Interstitial ads are fullscreen video or MRAID creatives shown at natural transition points in your app flow (e.g. between game levels, after completing a task). The SDK handles the fullscreen presentation surface, skip/close controls, and ad tracking automatically.
 
 ### Lifecycle
 
@@ -1277,7 +1329,7 @@ See [`setPresenterProvider(_:)`](#setpresenterprovider-advanced) in the API Refe
 
 ## Rewarded Ads
 
-Rewarded ads are fullscreen ads — typically video — where the user engages with the ad in exchange for an in-app reward (e.g. currency, lives, or premium content). The SDK handles the fullscreen presentation surface, player chrome, skip/close controls, and ad tracking automatically. When the user completes the ad, `onUserRewarded` fires before `onAdDismissed` — grant the reward when you receive that callback.
+Rewarded ads are fullscreen ads — typically video — where the user engages with the ad in exchange for an in-app reward (e.g. currency, lives, or premium content). The SDK handles the fullscreen presentation surface, skip/close controls, and ad tracking automatically. When the user completes the ad, `onUserRewarded` fires before `onAdDismissed` — grant the reward when you receive that callback.
 
 ### 1. Create an ad request
 
@@ -1454,7 +1506,7 @@ class MyViewController: UIViewController, VelocityBannerAdDelegate {
 }
 ```
 
-The banner view can be added to your hierarchy before or after calling `load` — the SDK attaches its player when the ad loads and the view acquires a window.
+The banner view can be added to your hierarchy before or after calling `load` — the SDK attaches the ad when it loads and the view acquires a window.
 
 > **Threading:** `load(bannerView:delegate:)` is annotated `@MainActor` and must be called on the main thread. All `VelocityBannerAdDelegate` callbacks are delivered on the main thread; the protocol is `@MainActor`-annotated. `destroy()` is safe from any thread. The delegate is held weakly — retain it for as long as callbacks are expected.
 
@@ -1530,7 +1582,7 @@ SwiftUI calls `updateUIView` whenever the proposed size changes, so rotation is 
 
 ### Impression Semantics
 
-`onAdImpression` fires when the banner records a **viewability impression**: as soon as at least 50 % of the banner view's area is visible on screen. A banner that is hidden, fully transparent, outside the window, not yet in a window, or shown while the app is not active (in the background, or behind the app switcher, Control Center, Notification Center or a system alert) does not count. The impression fires **at most once per instance**.
+`onAdImpression` fires when the banner records a **viewability impression**: as soon as at least 50 % of the banner view's area is visible on screen. A banner that is hidden, fully transparent, outside the window, not yet in a window, or shown while the app is not active (in the background, or behind the app switcher, Control Center, Notification Center or a system alert) does not count. Neither does the part of the banner scrolled outside a clipping scroll view, or covered by a view with an opaque background drawn above it (your own view, or a screen you present over it). The impression fires **at most once per instance**.
 
 `onAdImpression` is where the impression is billed; align your own impression analytics with this callback rather than with `onAdLoaded`.
 
@@ -1626,6 +1678,8 @@ VelocityAds.initSDK(initRequest, delegate: MyInitDelegate())
 
 - ⚠️ **Call this before initializing the SDK**, so the flag goes out with the very first request. Calls made later still apply to the following requests.
 - If you never call it, no value is sent and the server's default applies.
+
+> **Google Ad Manager demand:** if your app includes the Google Mobile Ads SDK, `setDoNotSell`, `setConsent` and `setIsChildDirected` also change Google's app-wide settings, including for your own Google ads. See [Privacy settings also apply to Google](#privacy-settings-also-apply-to-google).
 
 ---
 
@@ -1880,13 +1934,41 @@ func onAdFailedToLoad(nativeAd: VelocityNativeAd, error: VelocityAdsError) {
 
 ---
 
-## Migrating to 0.12.0 (Native Ads)
+## Migrating to 0.14.0
 
-0.12.0 replaces the native-ad stack. SDK-rendered native ads come in two card heights — 120 pt and 254 pt — with image carousels, inline video and RTL layouts built in. Update your code as follows.
+Pick the subsection for the version you are upgrading from.
 
-### API mapping
+### From 0.12.0 or later
 
-| Before (0.11.x) | 0.12.0 |
+Coming from 0.12.0 or 0.13.x, two changes need action.
+
+#### Installation
+
+CocoaPods is no longer supported: 0.13.0 is the last version published there. Install 0.14.0 with Swift Package Manager — see [CocoaPods (no longer supported)](#cocoapods-no-longer-supported) for the steps.
+
+#### Native Ad typography
+
+Each text role of the SDK-rendered card now takes a real font family (a `UIFont`), a weight and a size, and the brand name can be styled. There are no deprecated aliases. See [Custom Typography](#custom-typography).
+
+| Before (0.12.0 – 0.13.x) | 0.14.0 |
+|---|---|
+| `AdTextStyle(fontFamily:, textSize:)` | `FontStyle(font:, fontSize:, fontWeight:)` — `textSize` → `fontSize` |
+| `AdFontFamily` `.regular` / `.medium` / `.semiBold` (a weight of the default font) | `fontWeight: UIFont.Weight` `.regular` / `.medium` / `.semibold`. `font: UIFont?` now picks the family: your own font file, a system font or the system font |
+| `AdTypography(title:, description:, cta:)` | `AdTypography(brandName:, title:, description:, ctaButton:)` — `cta` → `ctaButton` |
+| Brand name locked | `AdTypography.brandName` (family, weight, size) and `AdColors.brandText` (color, per appearance) |
+
+### From 0.11.x and below (Native Ads)
+
+0.12.0 replaced the native-ad stack, and 0.14.0 reworked its typography. This section takes you from 0.11.x straight to the 0.14.0 API. SDK-rendered native ads come in two card heights — 120 pt and 254 pt — with image carousels, inline video and RTL layouts built in. Update your code as follows.
+
+Outside native ads, two setup changes also apply:
+
+- **Installation.** CocoaPods is no longer supported; install with Swift Package Manager (see [CocoaPods (no longer supported)](#cocoapods-no-longer-supported)).
+- **Apple attribution.** Add Velocity's IDs to `Info.plist` (see [Apple Ad Attribution](#apple-ad-attribution)).
+
+#### API mapping
+
+| Before (0.11.x) | 0.14.0 |
 |---|---|
 | `VelocityNativeAdViewRequest.Builder(adUnitId:, adViewSize: .M)` | `VelocityNativeAdViewRequest.Builder(adUnitId:, adViewHeights: [.height120])` — `adViewHeights` is optional; omitted = every height |
 | `VelocityNativeAdViewSize` (`.XS` / `.S` / `.M` / `.L`), `.heightPt` | `VelocityNativeAdViewHeight` (`.height120`, `.height254`), `.height` |
@@ -1897,29 +1979,29 @@ func onAdFailedToLoad(nativeAd: VelocityNativeAd, error: VelocityAdsError) {
 | `data.sponsoredLabel` | Removed — no replacement |
 | `data.title`, `description`, `callToAction`, `advertiserName`, `badgeLabel`, `advertiserIconUrl` (`String`) | `String?` — render each only when present |
 | `NativeAd(...)` with non-optional creative fields (tests, mocks) | Every creative field (`title`, `description`, `callToAction`, `advertiserName`, `badgeLabel`, `advertiserIconUrl`) is `String?` with a `nil` default; `imagesByAspectRatio` replaces the image URL parameters |
-| `AdColors` (13 non-optional tokens) | 8 optional tokens: `cardBackground`, `cardBackgroundPressed`, `cardBorder`, `titleText`, `descriptionText`, `ctaBackground` (`.clear` → border-only CTA), `ctaBorder`, `ctaText`. `nil` = Velocity default |
+| `AdColors` (13 non-optional tokens) | 9 optional tokens: `cardBackground`, `cardBackgroundPressed`, `cardBorder`, `brandText`, `titleText`, `descriptionText`, `ctaBackground` (`.clear` → border-only CTA), `ctaBorder`, `ctaText`. `nil` = Velocity default |
 | `AdColors.light` / `AdColors.dark` (SDK default palettes), `AdColorScheme(light: .light, dark: .dark)`, `AdColorScheme.Builder()` seeded from them | Removed — `AdColors()` / `AdColorScheme()` start with every token `nil` (the Velocity default); build `AdColors(...)` with only the tokens you want to pin. `AdColorScheme.Builder().light { $0.copy(...) }` / `.dark { ... }` keep working |
-| `AdColors.brandText`, `brandIconBorder` | Removed — locked by design; no replacement |
+| `AdColors.brandIconBorder` | Removed — locked by design; no replacement |
 | `AdColors.sponsoredLabelText`, `sponsoredBadgeBackground`, `sponsoredBadgeText`, `chevronIconTint` | Removed — no replacement |
-| `AdTypography.Builder(selectedSize:)` with `brandName` / `sponsoredLabel` / `sponsoredBadgeText` / `title` / `description` / `ctaButton` blocks, `FontStyle(fontSize:fontWeight:)` | `AdTypography(title:, description:, cta:)` — each an `AdTextStyle(fontFamily:, textSize:)` with `AdFontFamily` `.regular`, `.medium` or `.semiBold`; `FontStyle` and `UIFont.Weight` are gone; colors live in `AdColors` |
+| `AdTypography.Builder(selectedSize:)` with `brandName` / `sponsoredLabel` / `sponsoredBadgeText` / `title` / `description` / `ctaButton` blocks, `FontStyle(fontSize:fontWeight:)` | `AdTypography(brandName:, title:, description:, ctaButton:)` — each a `FontStyle(font:, fontSize:, fontWeight:)`. Close to one to one: the `brandName` / `title` / `description` / `ctaButton` roles and `FontStyle(fontSize:fontWeight:)` keep their names. New: `font: UIFont?` picks the family, and `fontWeight` is `.regular`, `.medium` or `.semibold`. The builder, `selectedSize`, `sponsoredLabel` and `sponsoredBadgeText` are removed (the Ad badge is locked); colors live in `AdColors`. See [Custom Typography](#custom-typography) |
 | `AdViewConfiguration.typography` / `AdViewConfiguration(typography:)` | Renamed to `adTypography` — `AdViewConfiguration(adTypography:)`, `config.adTypography`. The value type changed too (see the `AdTypography` row above) |
 | `AdViewConfiguration.create(size:)` | Removed — use `AdViewConfiguration()` (or `AdViewConfiguration(colorScheme:adTypography:darkTheme:cornerRadius:)`); there is no per-size default any more |
 | Hand-written `UIViewRepresentable` around `createAdView()` with a fixed frame | Prefer `createAdSwiftUIView()`; a representable can follow the height only via `sizeThatFits` on iOS 16+ |
 | — | `AdViewConfiguration.cornerRadius` (0–24 pt; `nil` = Velocity default) |
 | — | `VelocityAdsErrorCode.missingImpressionTracker` (`2014`) |
 
-### Choosing a height
+#### Choosing a height
 
 The four 0.11.x sizes collapse into two heights. Suggested mapping:
 
-| Before (0.11.x) | Move to (0.12.0) |
+| Before (0.11.x) | Move to (0.14.0) |
 |---|---|
 | `.XS`, `.S` or `.M` | `.height120` (120 pt) |
 | `.L` | `.height254` (254 pt) |
 
 Pass only the height you migrated to in the request. Omit the heights to allow every height.
 
-### Behavior changes
+#### Behavior changes
 
 - **The view owns its height.** When it is created or configured, the view takes one of the heights the request allows and, in normal operation, keeps it; it collapses to 0 if the ad cannot be rendered. Do not pin a height around it. `UITableView` / `UICollectionView` rows hosting it are re-measured automatically when its height changes (e.g. the collapse).
 - **Placeholder.** From creation (or `configureAdView`) until the ad is rendered, the view draws a card background and media frame at the card's size, following Light/Dark mode, the configured corner radius and `cardBackground` — the slot is never a transparent gap.
@@ -2204,13 +2286,14 @@ public struct AdColorScheme {
 
 #### `AdColors`
 
-The eight color tokens of the card for one appearance. Every token is optional: `nil` keeps the Velocity default. `AdColors()` keeps every default.
+The nine color tokens of the card for one appearance. Every token is optional: `nil` keeps the Velocity default. `AdColors()` keeps every default.
 
 ```swift
 public struct AdColors: Equatable {
     public let cardBackground: UIColor?
     public let cardBackgroundPressed: UIColor?
     public let cardBorder: UIColor?
+    public let brandText: UIColor?       // on the card and on photos; nil = primary text color (white on photos)
     public let titleText: UIColor?
     public let descriptionText: UIColor?
     public let ctaBackground: UIColor?   // .clear = border-only CTA
@@ -2222,6 +2305,7 @@ public struct AdColors: Equatable {
         cardBackground: UIColor? = nil,
         cardBackgroundPressed: UIColor? = nil,
         cardBorder: UIColor? = nil,
+        brandText: UIColor? = nil,
         titleText: UIColor? = nil,
         descriptionText: UIColor? = nil,
         ctaBackground: UIColor? = nil,
@@ -2234,6 +2318,7 @@ public struct AdColors: Equatable {
         cardBackground: UIColor? = nil,
         cardBackgroundPressed: UIColor? = nil,
         cardBorder: UIColor? = nil,
+        brandText: UIColor? = nil,
         titleText: UIColor? = nil,
         descriptionText: UIColor? = nil,
         ctaBackground: UIColor? = nil,
@@ -2245,42 +2330,39 @@ public struct AdColors: Equatable {
 
 #### `AdTypography`
 
-A separate font family and text size for the title, the description and the CTA label. An omitted role keeps the Velocity default. The brand name and the Ad badge always keep Velocity's typography.
+A separate font family, weight and size for the brand name, the title, the description and the CTA label. An omitted role keeps the Velocity default. The Ad badge always keeps Velocity's typography.
 
 ```swift
 public struct AdTypography: Equatable {
-    public let title: AdTextStyle?
-    public let description: AdTextStyle?
-    public let cta: AdTextStyle?
+    public let brandName: FontStyle?
+    public let title: FontStyle?
+    public let description: FontStyle?
+    public let ctaButton: FontStyle?
 
-    public init(title: AdTextStyle? = nil, description: AdTextStyle? = nil, cta: AdTextStyle? = nil)
+    public init(
+        brandName: FontStyle? = nil,
+        title: FontStyle? = nil,
+        description: FontStyle? = nil,
+        ctaButton: FontStyle? = nil
+    )
 }
 ```
 
-#### `AdTextStyle`
+#### `FontStyle`
 
-The font family and text size of one text role.
+The font family, weight and size of one text role. See [Custom Typography](#custom-typography) for how each kind of `UIFont` is used.
 
 ```swift
-public struct AdTextStyle: Equatable {
-    public let fontFamily: AdFontFamily?   // nil = the role's Velocity default family
-    public let textSize: CGFloat?          // points; nil = Velocity default. Dynamic Type is not applied
+public struct FontStyle: Equatable {
+    public let font: UIFont?               // the family; nil = the role's Velocity default family
+    public let fontSize: CGFloat?          // points; nil = font.pointSize, or the Velocity default. Dynamic Type is not applied
+    public let fontWeight: UIFont.Weight?  // .regular / .medium / .semibold; nil = the Velocity default (the font's own weight is not used)
 
-    public init(fontFamily: AdFontFamily? = nil, textSize: CGFloat? = nil)
+    public init(font: UIFont? = nil, fontSize: CGFloat? = nil, fontWeight: UIFont.Weight? = nil)
 }
 ```
 
-A non-finite or non-positive size is ignored with a warning log and the Velocity default stays. Text never grows the card — the title clamps to one line, the description to two.
-
-#### `AdFontFamily`
-
-```swift
-public enum AdFontFamily: String, CaseIterable {
-    case regular    // Inter Regular (weight 400)
-    case medium     // Inter Medium (weight 500)
-    case semiBold   // Inter SemiBold (weight 600)
-}
-```
+A non-finite or non-positive size is ignored with a warning log and the Velocity default stays. Any other weight snaps to the nearest supported one with a warning log. Text never grows the card — the title clamps to one line, the description to two, and the brand line height is capped at 20 pt.
 
 #### `VelocityAdsInitRequest`
 
@@ -2578,7 +2660,7 @@ All callbacks are delivered on the **main thread**. The protocol is `@MainActor`
 | `onAdLoaded` | ✅ | Ad loaded and rendering in the banner view. `intrinsicContentSize` now reports the ad size. |
 | `onAdFailedToLoad` | ✅ | Load failed. `error.code` identifies the reason. |
 | `onAdImpression` | Optional | Viewability impression recorded (≥ 50 % of the banner visible on screen). Fires at most once per instance; impression tracking URLs fire at the same moment. Default is a no-op. |
-| `onAdFailedToShow` | Optional | Rendering failed after a successful load (e.g. player crash or stall). Destroy the instance and load a new one. Default is a no-op. |
+| `onAdFailedToShow` | Optional | Rendering failed after a successful load (e.g. the ad crashed or stalled). Destroy the instance and load a new one. Default is a no-op. |
 | `onAdClicked` | Optional | User tapped the ad. The SDK opens the click-through destination automatically. Default is a no-op. |
 
 #### `VelocityBannerAdRequest` / `VelocityBannerAd` / `VelocityBannerAdView`

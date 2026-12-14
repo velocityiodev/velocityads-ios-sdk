@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.14.0] - 2026-12-14
+
+### Breaking Changes
+
+- **Swift Package Manager only.** 0.14.0 is published only through Swift Package Manager. CocoaPods trunk is read-only, and `0.13.0` is the last version on CocoaPods. See [Migrating from CocoaPods](https://docs.velocity.io/ios/integration-guide#migrating-from-cocoapods).
+- **Native Ads typography** — Each text role of the SDK-rendered card can use your own font or a system font, with its own weight and size. The brand name can be styled with the new `AdTypography.brandName`, and `AdColors.brandText` sets its color. `AdTextStyle` and `AdFontFamily` are removed, and `AdTypography.cta` is now `ctaButton`. See [Migration to 0.14.0](https://docs.velocity.io/ios/native-ads#migration-to-0-14-0-native-ad-view-typography).
+
+### Added
+
+- **Google Ad Manager ads in Native Ad Views** — Native Ad Views can now show Google Ad Manager ads, rendered in the same Native Ad View card as Velocity ads. This requires the Google Mobile Ads SDK in your app and a one-time Google onboarding with Velocity (Google MCM). Contact your Velocity account manager to enable it. See [Google Ad Manager ads in Native Ad Views](https://docs.velocity.io/ios/integration-guide#google-ad-manager-ads-in-native-ad-views-optional).
+- **iPhone Duo support** — The SDK follows the screen your app is showing when the user folds or unfolds an iPhone Duo. No integration change.
+
+### Fixed
+
+- **Fullscreen Ads in Apps with Multiple Orientations** — Fixed an issue preventing Interstitial and Rewarded ads from displaying in apps that support multiple orientations but restrict orientation on specific screens at runtime.
+
 ## [0.13.0] - 2026-11-22
 
 ### Added
